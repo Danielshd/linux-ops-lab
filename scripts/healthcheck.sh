@@ -2,12 +2,13 @@
 #
 # healthcheck.sh - quick "is this server OK?" check for humans and timers.
 #
-# Checks that systemd services are active, that no filesystem is too full and
+# Checks that systemd services are active, that the listed filesystems are not too full and
 # that the app answers over HTTP. Prints one line per check and exits non-zero
 # if anything failed, so it works from a terminal, cron or a systemd timer.
 #
 # Settings (environment or -c config file):
 #   HC_SERVICES="nginx ops-status node_exporter"
+#   HC_MOUNTS="/ /var"                    # filesystems to check
 #   HC_DISK_MAX_PCT=90
 #   HC_URL=http://127.0.0.1/health        # empty to skip
 #   HC_TEXTFILE_DIR=/var/lib/node_exporter/textfile   # optional
@@ -49,6 +50,7 @@ if [[ -n "$config" ]]; then
 fi
 
 HC_SERVICES="${HC_SERVICES-nginx ops-status node_exporter}"
+HC_MOUNTS="${HC_MOUNTS:-/}"
 HC_DISK_MAX_PCT="${HC_DISK_MAX_PCT:-90}"
 HC_URL="${HC_URL-http://127.0.0.1/health}"
 HC_TEXTFILE_DIR="${HC_TEXTFILE_DIR:-}"
@@ -77,18 +79,19 @@ check_services() {
 }
 
 check_disks() {
-    local line use mount
-    # -P: one line per filesystem, stable columns. Skip pseudo filesystems.
-    while read -r line; do
-        use="$(awk '{gsub("%","",$5); print $5}' <<<"$line")"
-        mount="$(awk '{print $6}' <<<"$line")"
-        [[ "$use" =~ ^[0-9]+$ ]] || continue
-        if ((use >= HC_DISK_MAX_PCT)); then
+    local mount use
+    # Only the listed mounts: small pseudo filesystems (/run, /boot/efi, snaps) are
+    # often near 100% by design and would make the check useless
+    for mount in $HC_MOUNTS; do
+        use="$(df -P "$mount" 2>/dev/null | awk 'NR == 2 {gsub("%", "", $5); print $5}')"
+        if ! [[ "$use" =~ ^[0-9]+$ ]]; then
+            fail "disk $mount not found"
+        elif ((use >= HC_DISK_MAX_PCT)); then
             fail "disk $mount is ${use}% full (limit ${HC_DISK_MAX_PCT}%)"
         else
             ok "disk $mount is ${use}% full"
         fi
-    done < <(df -P -x tmpfs -x devtmpfs -x squashfs -x overlay 2>/dev/null | tail -n +2)
+    done
 }
 
 check_http() {

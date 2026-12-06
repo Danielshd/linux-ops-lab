@@ -1,5 +1,6 @@
 # {{ ansible_managed }}
 HC_SERVICES="{{ backup_healthcheck_services | join(' ') }}"
+HC_MOUNTS="{{ backup_healthcheck_mounts | join(' ') }}"
 HC_DISK_MAX_PCT={{ backup_healthcheck_disk_max_pct }}
 HC_URL="{{ backup_healthcheck_url }}"
 HC_TEXTFILE_DIR="{{ backup_textfile_dir }}"

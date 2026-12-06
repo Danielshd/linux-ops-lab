@@ -17,6 +17,8 @@ backup_healthcheck_services:
   - ops-status
   - node_exporter
   - fail2ban
+backup_healthcheck_mounts:
+  - /
 backup_healthcheck_disk_max_pct: 90
 backup_healthcheck_url: http://127.0.0.1/health
 backup_healthcheck_interval: 5min

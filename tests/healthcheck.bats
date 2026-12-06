@@ -16,12 +16,17 @@ for down in $DOWN_SERVICES; do
 done
 echo active
 EOF
-    # df -P: root filesystem at $ROOT_USE percent
+    # df -P <mount>: / at $ROOT_USE percent, /data at 1%, anything else does not exist
     cat >"$STUBS/df" <<'EOF'
 #!/usr/bin/env bash
+mount="${!#}"
+case "$mount" in
+    /) line="/dev/root 1000 ${ROOT_USE:-40} 600 ${ROOT_USE:-40}% /" ;;
+    /data) line="/dev/sdb1 1000 10 990 1% /data" ;;
+    *) echo "df: $mount: No such file or directory" >&2; exit 1 ;;
+esac
 echo "Filesystem 1024-blocks Used Available Capacity Mounted on"
-echo "/dev/root 1000 ${ROOT_USE:-40} 600 ${ROOT_USE:-40}% /"
-echo "/dev/sdb1 1000 10 990 1% /data"
+echo "$line"
 EOF
     # curl: fails when $HTTP_DOWN is set
     cat >"$STUBS/curl" <<'EOF'
@@ -33,6 +38,7 @@ EOF
     export HC_SERVICES="nginx ops-status"
     export HC_URL="http://127.0.0.1/health"
     export HC_DISK_MAX_PCT=90
+    export HC_MOUNTS="/ /data"
     export DOWN_SERVICES="" ROOT_USE=40 HTTP_DOWN=""
 }
 
@@ -58,6 +64,12 @@ teardown() {
     ROOT_USE=95 run "$SCRIPT"
     [ "$status" -eq 1 ]
     [[ "$output" == *"FAIL  disk / is 95% full (limit 90%)"* ]]
+}
+
+@test "fails when a listed mount does not exist" {
+    HC_MOUNTS="/ /missing" run "$SCRIPT"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"FAIL  disk /missing not found"* ]]
 }
 
 @test "fails when the app does not answer" {
