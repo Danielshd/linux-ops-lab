@@ -12,11 +12,11 @@ backup_s3_uri: ""
 backup_on_calendar: "*-*-* 02:30:00"
 backup_textfile_dir: /var/lib/node_exporter/textfile
 
-healthcheck_services:
+backup_healthcheck_services:
   - nginx
   - ops-status
   - node_exporter
   - fail2ban
-healthcheck_disk_max_pct: 90
-healthcheck_url: http://127.0.0.1/health
-healthcheck_interval: 5min
+backup_healthcheck_disk_max_pct: 90
+backup_healthcheck_url: http://127.0.0.1/health
+backup_healthcheck_interval: 5min

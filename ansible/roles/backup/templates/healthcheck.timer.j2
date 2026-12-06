@@ -1,10 +1,10 @@
 # {{ ansible_managed }}
 [Unit]
-Description=Run the healthcheck every {{ healthcheck_interval }}
+Description=Run the healthcheck every {{ backup_healthcheck_interval }}
 
 [Timer]
 OnBootSec=2min
-OnUnitActiveSec={{ healthcheck_interval }}
+OnUnitActiveSec={{ backup_healthcheck_interval }}
 
 [Install]
 WantedBy=timers.target

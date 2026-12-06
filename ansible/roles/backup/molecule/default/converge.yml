@@ -6,7 +6,7 @@
     backup_sources:
       - /etc
       - /does-not-exist
-    healthcheck_services: []
-    healthcheck_url: ""
+    backup_healthcheck_services: []
+    backup_healthcheck_url: ""
   roles:
     - role: backup

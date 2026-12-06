@@ -30,7 +30,7 @@ provisioner:
         hardening_firewall_allowed_ports:
           - 80/tcp
         monitoring_grafana_admin_password: molecule-test-password
-        healthcheck_services:
+        backup_healthcheck_services:
           - nginx
           - ops-status
           - node_exporter
