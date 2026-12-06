@@ -9,3 +9,5 @@
       tags: [app]
     - role: node_exporter
       tags: [monitoring, node_exporter]
+    - role: backup
+      tags: [backup]

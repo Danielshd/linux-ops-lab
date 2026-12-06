@@ -1,0 +1,12 @@
+---
+- name: Converge
+  hosts: all
+  become: true
+  vars:
+    backup_sources:
+      - /etc
+      - /does-not-exist
+    healthcheck_services: []
+    healthcheck_url: ""
+  roles:
+    - role: backup

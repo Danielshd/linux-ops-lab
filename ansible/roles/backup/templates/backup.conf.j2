@@ -1,0 +1,6 @@
+# {{ ansible_managed }}
+BACKUP_SOURCES="{{ backup_sources | join(' ') }}"
+BACKUP_DEST="{{ backup_dest }}"
+BACKUP_KEEP={{ backup_keep }}
+BACKUP_S3_URI="{{ backup_s3_uri }}"
+BACKUP_TEXTFILE_DIR="{{ backup_textfile_dir }}"

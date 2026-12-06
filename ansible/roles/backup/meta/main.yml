@@ -1,0 +1,13 @@
+---
+galaxy_info:
+  namespace: danielshd
+  role_name: backup
+  author: Daniel Shaday
+  description: Installs the backup and healthcheck scripts with systemd timers
+  license: MIT
+  min_ansible_version: "2.16"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - noble
+dependencies: []

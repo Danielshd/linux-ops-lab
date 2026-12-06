@@ -1,0 +1,7 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Server healthcheck
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/healthcheck.sh -q -c /etc/healthcheck.conf

@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Back up server configuration and data
+Documentation=file:///usr/local/sbin/backup.sh
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/backup.sh -c /etc/backup.conf
+# Stay out of the way of real work
+Nice=10
+IOSchedulingClass=idle

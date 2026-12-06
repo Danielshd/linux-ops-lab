@@ -1,0 +1,22 @@
+---
+backup_sources:
+  - /etc
+  - /home
+  - /root
+  - /opt/ops-status
+  - /opt/monitoring
+backup_dest: /var/backups/lab
+backup_keep: 7
+# Optional off-site copy, e.g. s3://my-bucket/lab (needs the AWS CLI and an instance role with s3:PutObject)
+backup_s3_uri: ""
+backup_on_calendar: "*-*-* 02:30:00"
+backup_textfile_dir: /var/lib/node_exporter/textfile
+
+healthcheck_services:
+  - nginx
+  - ops-status
+  - node_exporter
+  - fail2ban
+healthcheck_disk_max_pct: 90
+healthcheck_url: http://127.0.0.1/health
+healthcheck_interval: 5min

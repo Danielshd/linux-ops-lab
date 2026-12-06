@@ -1,0 +1,55 @@
+---
+- name: Verify
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Read the timers
+      ansible.builtin.command: systemctl is-enabled backup.timer healthcheck.timer
+      register: timers
+      changed_when: false
+
+    - name: Check both timers are enabled
+      ansible.builtin.assert:
+        that: timers.stdout_lines == ["enabled", "enabled"]
+
+    - name: Run a backup now, the same way the timer does
+      ansible.builtin.systemd_service:
+        name: backup.service
+        state: started
+      changed_when: false
+
+    - name: Find the archives
+      ansible.builtin.find:
+        paths: /var/backups/lab
+        patterns: "*.tar.gz"
+      register: archives
+
+    - name: Check one archive was written
+      ansible.builtin.assert:
+        that: archives.matched == 1
+
+    - name: Verify the archive checksum
+      ansible.builtin.shell: cd /var/backups/lab && sha256sum -c ./*.sha256
+      changed_when: false
+
+    - name: Read the backup metrics
+      ansible.builtin.slurp:
+        src: /var/lib/node_exporter/textfile/backup.prom
+      register: backup_prom
+
+    - name: Check the backup reported success
+      ansible.builtin.assert:
+        that: "'backup_last_run_success 1' in (backup_prom.content | b64decode)"
+
+    - name: Run the healthcheck service
+      ansible.builtin.systemd_service:
+        name: healthcheck.service
+        state: started
+      changed_when: false
+
+    - name: Check the healthcheck service succeeded
+      ansible.builtin.command: systemctl show -p Result --value healthcheck.service
+      register: hc
+      changed_when: false
+      failed_when: hc.stdout != "success"

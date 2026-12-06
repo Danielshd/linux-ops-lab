@@ -1,0 +1,62 @@
+---
+- name: Check the AWS CLI is installed when off-site backups are on
+  ansible.builtin.command: aws --version
+  changed_when: false
+  when: backup_s3_uri | length > 0
+
+# One source of truth: the same scripts the bats tests run in CI
+- name: Install the backup and healthcheck scripts
+  ansible.builtin.copy:
+    src: "{{ role_path }}/../../../scripts/{{ item }}.sh"
+    dest: /usr/local/sbin/{{ item }}.sh
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - backup
+    - healthcheck
+
+- name: Create the metrics directory for the textfile collector
+  ansible.builtin.file:
+    path: "{{ backup_textfile_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Write the script configuration
+  ansible.builtin.template:
+    src: "{{ item }}.conf.j2"
+    dest: /etc/{{ item }}.conf
+    owner: root
+    group: root
+    mode: "0600"
+  loop:
+    - backup
+    - healthcheck
+
+- name: Install the systemd services and timers
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: /etc/systemd/system/{{ item }}
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - backup.service
+    - backup.timer
+    - healthcheck.service
+    - healthcheck.timer
+  notify: Reload systemd
+
+- name: Apply systemd changes before enabling the timers
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable and start the timers
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - backup.timer
+    - healthcheck.timer
