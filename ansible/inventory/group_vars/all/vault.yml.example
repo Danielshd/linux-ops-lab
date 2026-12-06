@@ -1,0 +1,5 @@
+---
+# cp vault.yml.example vault.yml && ansible-vault encrypt vault.yml
+vault_grafana_admin_password: "change-me-to-something-long"
+# Slack incoming webhook URL for alerts; empty = alerts show only in the Alertmanager UI
+vault_slack_webhook_url: ""

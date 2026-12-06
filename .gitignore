@@ -21,3 +21,4 @@ __pycache__/
 .DS_Store
 .idea/
 .vscode/
+ansible/inventory/group_vars/all/vault.yml

@@ -1,0 +1,19 @@
+---
+# Admin users: key-only login, passwordless sudo. Everyone else is denied SSH.
+hardening_admin_users:
+  - name: ops
+    pubkey: "{{ lookup('ansible.builtin.file', lookup('ansible.builtin.env', 'HOME') + '/.ssh/id_ed25519.pub') }}"
+
+# Same networks as admin_cidrs in Terraform: the firewall on the host and the
+# security group in AWS both enforce it (defense in depth)
+hardening_ssh_allowed_cidrs:
+  - 203.0.113.10/32
+
+hardening_firewall_allowed_ports:
+  - 80/tcp
+
+# Secrets come from vault.yml (ansible-vault encrypted, git-ignored)
+monitoring_grafana_admin_password: "{{ vault_grafana_admin_password }}"
+monitoring_slack_webhook_url: "{{ vault_slack_webhook_url | default('') }}"
+
+backup_s3_uri: ""
