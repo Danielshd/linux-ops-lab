@@ -14,11 +14,11 @@
       ansible.builtin.uri:
         url: http://127.0.0.1/health
         return_content: true
-      register: health
+      register: app_health
 
     - name: Check the health endpoint answers through nginx
       ansible.builtin.assert:
-        that: health.json.status == "ok"
+        that: app_health.json.status == "ok"
 
     - name: Call /metrics through nginx
       ansible.builtin.uri:
@@ -29,34 +29,38 @@
       ansible.builtin.uri:
         url: http://127.0.0.1:8080/metrics
         return_content: true
-      register: metrics
+      register: app_metrics
 
     - name: Check metrics are served locally
       ansible.builtin.assert:
-        that: "'ops_status_requests_total' in metrics.content"
+        that: "'ops_status_requests_total' in app_metrics.content"
 
-    - name: Read the app's service user
-      ansible.builtin.command: systemctl show -p User -p DynamicUser ops-status
-      register: unit
-      changed_when: false
+    - name: Read the app's systemd unit
+      ansible.builtin.systemd_service:
+        name: ops-status
+      register: app_unit
 
-    - name: Check the app runs as a dynamic, unprivileged user
+    - name: Check the app runs as a dynamic, unprivileged user with no capabilities
       ansible.builtin.assert:
-        that: "'DynamicUser=yes' in unit.stdout"
+        that:
+          - app_unit.status.DynamicUser == "yes"
+          - app_unit.status.NoNewPrivileges == "yes"
+          # an empty value is left out of the module's result; without the setting it lists every capability
+          - app_unit.status.CapabilityBoundingSet | default('') == ''
 
     - name: Check the app is not listening on a public address
       ansible.builtin.command: ss -Htln 'sport = :8080'
-      register: listen
+      register: app_listen
       changed_when: false
-      failed_when: listen.stdout is not search('127\.0\.0\.1:8080')
+      failed_when: app_listen.stdout is not search('127\.0\.0\.1:8080')
 
     - name: Read the nginx response headers
       ansible.builtin.uri:
         url: http://127.0.0.1/
-      register: root
+      register: app_root
 
     - name: Check nginx hides its version and sends security headers
       ansible.builtin.assert:
         that:
-          - root.server == "nginx"
-          - root.x_content_type_options == "nosniff"
+          - app_root.server == "nginx"
+          - app_root.x_content_type_options == "nosniff"

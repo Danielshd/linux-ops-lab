@@ -9,8 +9,8 @@
     - name: Wait for Prometheus to be ready
       ansible.builtin.uri:
         url: http://127.0.0.1:9090/-/ready
-      register: ready
-      until: ready.status == 200
+      register: monitoring_ready
+      until: monitoring_ready.status == 200
       retries: 30
       delay: 2
 
@@ -18,34 +18,34 @@
       ansible.builtin.uri:
         url: http://127.0.0.1:9090/api/v1/rules
         return_content: true
-      register: rules
+      register: monitoring_rules
 
     - name: Check all alert rule groups are loaded
       ansible.builtin.assert:
-        that: rules.json.data.groups | map(attribute='name') | sort == ['app', 'backup', 'healthcheck', 'host']
+        that: monitoring_rules.json.data.groups | map(attribute='name') | sort == ['app', 'backup', 'healthcheck', 'host']
 
     - name: Read Prometheus's Alertmanager connection
       ansible.builtin.uri:
         url: http://127.0.0.1:9090/api/v1/alertmanagers
         return_content: true
-      register: am
-      until: am.json.data.activeAlertmanagers | length == 1
+      register: monitoring_am
+      until: monitoring_am.json.data.activeAlertmanagers | length == 1
       retries: 15
       delay: 2
 
     - name: Wait for Alertmanager
       ansible.builtin.uri:
         url: http://127.0.0.1:9093/-/healthy
-      register: am_health
-      until: am_health.status == 200
+      register: monitoring_am_health
+      until: monitoring_am_health.status == 200
       retries: 15
       delay: 2
 
     - name: Wait for Grafana
       ansible.builtin.uri:
         url: http://127.0.0.1:3000/api/health
-      register: grafana_health
-      until: grafana_health.status == 200
+      register: monitoring_grafana_health
+      until: monitoring_grafana_health.status == 200
       retries: 30
       delay: 2
 
@@ -56,21 +56,21 @@
         url_password: "{{ grafana_password }}"
         force_basic_auth: true
         return_content: true
-      register: dashboard
+      register: monitoring_dashboard
 
     - name: Check the dashboard was provisioned
       ansible.builtin.assert:
-        that: dashboard.json.dashboard.title == "Lab server overview"
+        that: monitoring_dashboard.json.dashboard.title == "Lab server overview"
 
     - name: List listening TCP sockets
       ansible.builtin.command: ss -Htln
-      register: sockets
+      register: monitoring_sockets
       changed_when: false
 
     - name: Check the UIs listen on localhost only
       ansible.builtin.assert:
         that:
-          - sockets.stdout is search('127\.0\.0\.1:9090')
-          - sockets.stdout is search('127\.0\.0\.1:9093')
-          - sockets.stdout is search('127\.0\.0\.1:3000')
-          - sockets.stdout is not search('(0\.0\.0\.0|\*|\[::\]):(9090|9093|3000)\s')
+          - monitoring_sockets.stdout is search('127\.0\.0\.1:9090')
+          - monitoring_sockets.stdout is search('127\.0\.0\.1:9093')
+          - monitoring_sockets.stdout is search('127\.0\.0\.1:3000')
+          - monitoring_sockets.stdout is not search('(0\.0\.0\.0|\*|\[::\]):(9090|9093|3000)\s')

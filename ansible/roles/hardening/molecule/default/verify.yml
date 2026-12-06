@@ -6,17 +6,17 @@
   tasks:
     - name: Read the effective sshd configuration
       ansible.builtin.command: /usr/sbin/sshd -T
-      register: sshd
+      register: hardening_sshd
       changed_when: false
 
     - name: Check root login and passwords are disabled for SSH
       ansible.builtin.assert:
         that:
-          - "'permitrootlogin no' in sshd.stdout_lines"
-          - "'passwordauthentication no' in sshd.stdout_lines"
-          - "'kbdinteractiveauthentication no' in sshd.stdout_lines"
-          - "'allowusers ops' in sshd.stdout_lines"
-          - "'x11forwarding no' in sshd.stdout_lines"
+          - "'permitrootlogin no' in hardening_sshd.stdout_lines"
+          - "'passwordauthentication no' in hardening_sshd.stdout_lines"
+          - "'kbdinteractiveauthentication no' in hardening_sshd.stdout_lines"
+          - "'allowusers ops' in hardening_sshd.stdout_lines"
+          - "'x11forwarding no' in hardening_sshd.stdout_lines"
 
     - name: Read the admin user
       ansible.builtin.getent:
@@ -33,31 +33,31 @@
 
     - name: Read the firewall status
       ansible.builtin.command: ufw status verbose
-      register: ufw
+      register: hardening_ufw
       changed_when: false
 
     - name: Check the firewall denies incoming and limits SSH to the admin network
       ansible.builtin.assert:
         that:
-          - "'Status: active' in ufw.stdout"
-          - "'deny (incoming)' in ufw.stdout"
-          - ufw.stdout is search('22/tcp\\s+LIMIT IN\\s+203\\.0\\.113\\.10')
-          - ufw.stdout is search('80/tcp\\s+ALLOW IN\\s+Anywhere')
+          - "'Status: active' in hardening_ufw.stdout"
+          - "'deny (incoming)' in hardening_ufw.stdout"
+          - hardening_ufw.stdout is search('22/tcp\\s+LIMIT IN\\s+203\\.0\\.113\\.10')
+          - hardening_ufw.stdout is search('80/tcp\\s+ALLOW IN\\s+Anywhere')
 
     - name: Read the fail2ban sshd jail
       ansible.builtin.command: fail2ban-client status sshd
-      register: f2b
+      register: hardening_f2b
       changed_when: false
 
     - name: Check the sshd jail is running
       ansible.builtin.assert:
-        that: "'Currently banned' in f2b.stdout"
+        that: "'Currently banned' in hardening_f2b.stdout"
 
     - name: Read the unattended-upgrades setting
       ansible.builtin.command: apt-config dump APT::Periodic::Unattended-Upgrade
-      register: apt_periodic
+      register: hardening_apt_periodic
       changed_when: false
 
     - name: Check unattended upgrades are on
       ansible.builtin.assert:
-        that: "'\"1\"' in apt_periodic.stdout"
+        that: "'\"1\"' in hardening_apt_periodic.stdout"

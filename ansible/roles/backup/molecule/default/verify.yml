@@ -5,13 +5,21 @@
   gather_facts: false
   tasks:
     - name: Read the timers
-      ansible.builtin.command: systemctl is-enabled backup.timer healthcheck.timer
-      register: timers
-      changed_when: false
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+      loop:
+        - backup.timer
+        - healthcheck.timer
+      register: backup_timers
 
-    - name: Check both timers are enabled
+    - name: Check both timers are enabled and waiting
       ansible.builtin.assert:
-        that: timers.stdout_lines == ["enabled", "enabled"]
+        that:
+          - item.status.UnitFileState == "enabled"
+          - item.status.ActiveState == "active"
+      loop: "{{ backup_timers.results }}"
+      loop_control:
+        label: "{{ item.item }}"
 
     - name: Run a backup now, the same way the timer does
       ansible.builtin.systemd_service:
@@ -23,11 +31,11 @@
       ansible.builtin.find:
         paths: /var/backups/lab
         patterns: "*.tar.gz"
-      register: archives
+      register: backup_archives
 
     - name: Check one archive was written
       ansible.builtin.assert:
-        that: archives.matched == 1
+        that: backup_archives.matched == 1
 
     - name: Verify the archive checksum
       ansible.builtin.shell: cd /var/backups/lab && sha256sum -c ./*.sha256
@@ -48,8 +56,11 @@
         state: started
       changed_when: false
 
+    - name: Read the healthcheck service result
+      ansible.builtin.systemd_service:
+        name: healthcheck.service
+      register: backup_hc
+
     - name: Check the healthcheck service succeeded
-      ansible.builtin.command: systemctl show -p Result --value healthcheck.service
-      register: hc
-      changed_when: false
-      failed_when: hc.stdout != "success"
+      ansible.builtin.assert:
+        that: backup_hc.status.Result == "success"

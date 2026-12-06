@@ -20,17 +20,17 @@
       ansible.builtin.uri:
         url: http://127.0.0.1:9100/metrics
         return_content: true
-      register: scrape
+      register: node_exporter_scrape
 
     - name: Check host, systemd and textfile metrics are exported
       ansible.builtin.assert:
         that:
-          - "'node_load1' in scrape.content"
-          - "'node_systemd_unit_state' in scrape.content"
-          - "'molecule_test_metric 42' in scrape.content"
+          - "'node_load1' in node_exporter_scrape.content"
+          - "'node_systemd_unit_state' in node_exporter_scrape.content"
+          - "'molecule_test_metric 42' in node_exporter_scrape.content"
 
     - name: Check node_exporter listens on localhost only
       ansible.builtin.command: ss -Htln 'sport = :9100'
-      register: listen
+      register: node_exporter_listen
       changed_when: false
-      failed_when: listen.stdout is not search('127\.0\.0\.1:9100')
+      failed_when: node_exporter_listen.stdout is not search('127\.0\.0\.1:9100')

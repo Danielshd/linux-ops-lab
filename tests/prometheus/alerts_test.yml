@@ -1,3 +1,4 @@
+---
 # Unit tests for the alert rules: promtool test rules tests/prometheus/alerts_test.yml
 rule_files:
   - ../../ansible/roles/monitoring/files/prometheus/rules/alerts.yml
