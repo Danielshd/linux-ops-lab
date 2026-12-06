@@ -1,0 +1,98 @@
+# Unit tests for the alert rules: promtool test rules tests/prometheus/alerts_test.yml
+rule_files:
+  - ../../ansible/roles/monitoring/files/prometheus/rules/alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: a target that stops answering fires after 2 minutes
+    interval: 1m
+    input_series:
+      - series: 'up{job="node", instance="lab"}'
+        values: "1 1 0 0 0 0 0"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: TargetDown
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: TargetDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: node
+              instance: lab
+            exp_annotations:
+              summary: "node on lab is down"
+
+  - name: no successful backup for 26 hours fires BackupStale
+    interval: 1m
+    input_series:
+      # last success at time 0, never updated again
+      - series: 'backup_last_success_timestamp_seconds{job="node", instance="lab"}'
+        values: "0+0x1700"
+    alert_rule_test:
+      - eval_time: 25h
+        alertname: BackupStale
+        exp_alerts: []
+      - eval_time: 27h
+        alertname: BackupStale
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: node
+              instance: lab
+            exp_annotations:
+              summary: "No successful backup on lab for more than 26 hours"
+
+  - name: a failed backup run fires BackupFailed
+    interval: 1m
+    input_series:
+      - series: 'backup_last_run_success{job="node", instance="lab"}'
+        values: "1 1 0 0 0 0 0 0 0"
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: BackupFailed
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: node
+              instance: lab
+            exp_annotations:
+              summary: "The last backup on lab failed: journalctl -u backup.service"
+
+  - name: a failed systemd unit fires SystemdUnitFailed
+    interval: 1m
+    input_series:
+      - series: 'node_systemd_unit_state{job="node", instance="lab", name="ops-status.service", state="failed"}'
+        values: "0 1 1 1 1 1 1 1"
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: SystemdUnitFailed
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: node
+              instance: lab
+              name: ops-status.service
+              state: failed
+            exp_annotations:
+              summary: "systemd unit ops-status.service has failed on lab"
+
+  - name: errors above 5% fire AppHighErrorRate, a few errors do not
+    interval: 1m
+    input_series:
+      - series: 'ops_status_requests_total{job="ops-status", instance="lab", route="/", code="200"}'
+        values: "0+60x20"
+      - series: 'ops_status_requests_total{job="ops-status", instance="lab", route="/", code="500"}'
+        values: "0+1x10 10+30x10"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: AppHighErrorRate
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: AppHighErrorRate
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: "ops-status is answering more than 5% of requests with errors"

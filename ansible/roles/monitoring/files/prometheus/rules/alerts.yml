@@ -1,0 +1,103 @@
+groups:
+  - name: host
+    rules:
+      - alert: TargetDown
+        expr: up == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.job }} on {{ $labels.instance }} is down"
+
+      - alert: DiskAlmostFull
+        expr: |
+          100 * (1 - node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"}
+                   / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs"}) > 85
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.mountpoint }} is {{ $value | printf \"%.0f\" }}% full"
+
+      # Trend-based: warns a day ahead instead of at 85%, which may be too late on a fast fill
+      - alert: DiskFillsWithin24h
+        expr: predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"}[6h], 24 * 3600) < 0
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.mountpoint }} will be full within 24 hours at the current rate"
+
+      - alert: MemoryLow
+        expr: 100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) > 90
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Memory is {{ $value | printf \"%.0f\" }}% used on {{ $labels.instance }}"
+
+      - alert: HighLoad
+        expr: |
+          node_load5 / on(instance) count by (instance) (node_cpu_seconds_total{mode="idle"}) > 1.5
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Load is {{ $value | printf \"%.1f\" }}x the CPU count on {{ $labels.instance }}"
+
+      - alert: SystemdUnitFailed
+        expr: node_systemd_unit_state{state="failed"} == 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "systemd unit {{ $labels.name }} has failed on {{ $labels.instance }}"
+
+  - name: app
+    rules:
+      - alert: AppHighErrorRate
+        expr: |
+          sum(rate(ops_status_requests_total{code=~"5.."}[5m]))
+            / sum(rate(ops_status_requests_total[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "ops-status is answering more than 5% of requests with errors"
+
+  - name: backup
+    rules:
+      - alert: BackupFailed
+        expr: backup_last_run_success == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "The last backup on {{ $labels.instance }} failed: journalctl -u backup.service"
+
+      # Catches the silent failure: the timer is disabled or the server was off, so nothing ever "fails"
+      - alert: BackupStale
+        expr: time() - backup_last_success_timestamp_seconds > 26 * 3600
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "No successful backup on {{ $labels.instance }} for more than 26 hours"
+
+  - name: healthcheck
+    rules:
+      - alert: HealthcheckFailing
+        expr: healthcheck_failed_checks > 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value }} healthcheck(s) failing on {{ $labels.instance }}: run healthcheck.sh"
+
+      - alert: HealthcheckNotRunning
+        expr: time() - healthcheck_last_run_timestamp_seconds > 900
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "The healthcheck timer has not run for 15 minutes on {{ $labels.instance }}"
