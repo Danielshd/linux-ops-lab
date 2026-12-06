@@ -7,3 +7,5 @@
       tags: [hardening]
     - role: app
       tags: [app]
+    - role: node_exporter
+      tags: [monitoring, node_exporter]

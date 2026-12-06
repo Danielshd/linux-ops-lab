@@ -1,0 +1,36 @@
+---
+- name: Verify
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Drop a metric into the textfile directory
+      ansible.builtin.copy:
+        dest: /var/lib/node_exporter/textfile/molecule.prom
+        content: "molecule_test_metric 42\n"
+        mode: "0644"
+
+    - name: Wait for node_exporter
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: 9100
+        timeout: 15
+
+    - name: Scrape node_exporter
+      ansible.builtin.uri:
+        url: http://127.0.0.1:9100/metrics
+        return_content: true
+      register: scrape
+
+    - name: Check host, systemd and textfile metrics are exported
+      ansible.builtin.assert:
+        that:
+          - "'node_load1' in scrape.content"
+          - "'node_systemd_unit_state' in scrape.content"
+          - "'molecule_test_metric 42' in scrape.content"
+
+    - name: Check node_exporter listens on localhost only
+      ansible.builtin.command: ss -Htln 'sport = :9100'
+      register: listen
+      changed_when: false
+      failed_when: listen.stdout is not search('127\.0\.0\.1:9100')

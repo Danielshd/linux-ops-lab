@@ -1,0 +1,13 @@
+---
+galaxy_info:
+  namespace: danielshd
+  role_name: node_exporter
+  author: Daniel Shaday
+  description: Installs Prometheus node_exporter from a checksum-verified release, with the systemd and textfile collectors
+  license: MIT
+  min_ansible_version: "2.16"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - noble
+dependencies: []
