@@ -1,0 +1,30 @@
+---
+# Rules first, then enable: enabling a default-deny firewall before the SSH
+# rule exists would cut the connection Ansible is using
+- name: Allow SSH from admin networks, rate limited
+  community.general.ufw:
+    rule: limit
+    port: "22"
+    proto: tcp
+    from_ip: "{{ item }}"
+    comment: ssh from admins
+  loop: "{{ hardening_ssh_allowed_cidrs if hardening_ssh_allowed_cidrs | length > 0 else ['any'] }}"
+
+- name: Allow service ports
+  community.general.ufw:
+    rule: allow
+    port: "{{ item.split('/')[0] }}"
+    proto: "{{ item.split('/')[1] | default('tcp') }}"
+  loop: "{{ hardening_firewall_allowed_ports }}"
+
+- name: Allow all outgoing traffic
+  community.general.ufw:
+    direction: outgoing
+    policy: allow
+
+- name: Deny incoming by default and enable the firewall
+  community.general.ufw:
+    state: enabled
+    direction: incoming
+    policy: deny
+    logging: "low"

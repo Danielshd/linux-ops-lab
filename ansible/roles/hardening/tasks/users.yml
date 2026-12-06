@@ -1,0 +1,31 @@
+---
+- name: Create admin users with a locked password (SSH keys only)
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    shell: /bin/bash
+    groups: "{{ hardening_admin_group }}"
+    append: true
+    create_home: true
+    password: "!"
+    update_password: on_create
+  loop: "{{ hardening_admin_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Install admin SSH keys, removing any key not listed
+  ansible.posix.authorized_key:
+    user: "{{ item.name }}"
+    key: "{{ item.pubkey }}"
+    exclusive: true
+  loop: "{{ hardening_admin_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Allow admin users passwordless sudo (they have no password)
+  ansible.builtin.template:
+    src: sudoers-admins.j2
+    dest: /etc/sudoers.d/90-lab-admins
+    owner: root
+    group: root
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s

@@ -1,0 +1,4 @@
+# {{ ansible_managed }}
+{% for user in hardening_admin_users %}
+{{ user.name }} ALL=(ALL:ALL) NOPASSWD: ALL
+{% endfor %}

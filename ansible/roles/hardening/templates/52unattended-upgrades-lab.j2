@@ -1,0 +1,7 @@
+// {{ ansible_managed }}
+// Security updates only (Ubuntu's default origins), plus cleanup and an optional reboot window.
+Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";
+Unattended-Upgrade::Remove-Unused-Dependencies "true";
+Unattended-Upgrade::Automatic-Reboot "{{ hardening_auto_reboot | bool | lower }}";
+Unattended-Upgrade::Automatic-Reboot-Time "{{ hardening_auto_reboot_time }}";
+Unattended-Upgrade::SyslogEnable "true";

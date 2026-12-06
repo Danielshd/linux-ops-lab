@@ -1,0 +1,47 @@
+---
+# Admin users: [{name: ops, pubkey: "ssh-ed25519 AAAA..."}]. Must not be empty.
+hardening_admin_users: []
+hardening_admin_group: sudo
+
+# Firewall (ufw). Empty hardening_ssh_allowed_cidrs = SSH from anywhere (rate limited).
+hardening_firewall_enabled: true
+hardening_ssh_allowed_cidrs: []
+hardening_firewall_allowed_ports: []  # e.g. ["80/tcp", "443/tcp"]
+
+# sshd. "local" keeps ssh -L tunnels working (used to reach Grafana).
+hardening_ssh_allow_tcp_forwarding: local
+hardening_ssh_max_auth_tries: 3
+
+# fail2ban
+hardening_fail2ban_bantime: 1h
+hardening_fail2ban_findtime: 10m
+hardening_fail2ban_maxretry: 5
+
+# unattended-upgrades
+hardening_auto_reboot: false
+hardening_auto_reboot_time: "04:00"
+
+hardening_packages:
+  - openssh-server
+  - ufw
+  - fail2ban
+  - python3-systemd
+  - unattended-upgrades
+  - needrestart
+
+# Kernel network and memory hardening, written to /etc/sysctl.d/60-lab-hardening.conf
+hardening_sysctl:
+  net.ipv4.conf.all.rp_filter: 1
+  net.ipv4.conf.default.rp_filter: 1
+  net.ipv4.conf.all.accept_redirects: 0
+  net.ipv4.conf.default.accept_redirects: 0
+  net.ipv6.conf.all.accept_redirects: 0
+  net.ipv4.conf.all.send_redirects: 0
+  net.ipv4.conf.all.accept_source_route: 0
+  net.ipv4.conf.all.log_martians: 1
+  net.ipv4.icmp_echo_ignore_broadcasts: 1
+  net.ipv4.tcp_syncookies: 1
+  kernel.kptr_restrict: 2
+  kernel.dmesg_restrict: 1
+  fs.protected_hardlinks: 1
+  fs.protected_symlinks: 1

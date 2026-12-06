@@ -1,0 +1,31 @@
+---
+- name: Refuse to run without an admin user (SSH lockdown would lock everyone out)
+  ansible.builtin.assert:
+    that:
+      - hardening_admin_users | length > 0
+      - hardening_admin_users | selectattr('pubkey', 'defined') | list | length == hardening_admin_users | length
+    fail_msg: Set hardening_admin_users with a name and pubkey for each admin before running this role.
+    quiet: true
+
+- name: Install packages
+  ansible.builtin.import_tasks: packages.yml
+
+- name: Admin users and sudo
+  ansible.builtin.import_tasks: users.yml
+
+- name: SSH daemon
+  ansible.builtin.import_tasks: ssh.yml
+
+- name: Firewall
+  ansible.builtin.import_tasks: firewall.yml
+  when: hardening_firewall_enabled
+
+- name: Fail2ban
+  ansible.builtin.import_tasks: fail2ban.yml
+
+- name: Automatic security updates
+  ansible.builtin.import_tasks: updates.yml
+
+- name: Kernel parameters
+  ansible.builtin.import_tasks: sysctl.yml
+  tags: [sysctl]
