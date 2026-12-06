@@ -1,0 +1,14 @@
+---
+- name: Converge
+  hosts: all
+  become: true
+  vars:
+    hardening_admin_users:
+      - name: ops
+        pubkey: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMB5wZMUhcSqWPJhaqUQIF5Uq9UnCFQttKRCrci5zj0 ops@molecule
+    hardening_ssh_allowed_cidrs:
+      - 203.0.113.10/32
+    hardening_firewall_allowed_ports:
+      - 80/tcp
+  roles:
+    - role: hardening
