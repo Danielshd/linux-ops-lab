@@ -1,0 +1,6 @@
+# Copy to backend.hcl (git-ignored) and fill in the bucket from bootstrap-state.
+bucket       = "linux-ops-lab-tfstate-123456789012"
+key          = "linux-ops-lab/terraform.tfstate"
+region       = "us-east-1"
+encrypt      = true
+use_lockfile = true
