@@ -1,0 +1,40 @@
+---
+# End-to-end test: the whole site.yml on one Ubuntu 24.04 container, then checks
+# that the pieces work together (Prometheus scrapes the app, backups reach
+# monitoring, the healthcheck passes).
+driver:
+  name: docker
+platforms:
+  - name: lab-ubuntu2404
+    image: geerlingguy/docker-ubuntu2404-ansible:latest
+    pre_build_image: true
+    command: ""
+    privileged: true
+    cgroupns_mode: host
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+      - /var/lib/docker
+      - /var/lib/containerd
+provisioner:
+  name: ansible
+  options:
+    skip-tags: sysctl
+  env:
+    ANSIBLE_ROLES_PATH: ${MOLECULE_PROJECT_DIRECTORY}/roles
+  inventory:
+    group_vars:
+      all:
+        hardening_admin_users:
+          - name: ops
+            pubkey: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMB5wZMUhcSqWPJhaqUQIF5Uq9UnCFQttKRCrci5zj0 ops@molecule
+        hardening_firewall_allowed_ports:
+          - 80/tcp
+        monitoring_grafana_admin_password: molecule-test-password
+        healthcheck_services:
+          - nginx
+          - ops-status
+          - node_exporter
+          - fail2ban
+          - docker
+verifier:
+  name: ansible

@@ -17,3 +17,10 @@ monitoring_grafana_admin_password: "{{ vault_grafana_admin_password }}"
 monitoring_slack_webhook_url: "{{ vault_slack_webhook_url | default('') }}"
 
 backup_s3_uri: ""
+
+healthcheck_services:
+  - nginx
+  - ops-status
+  - node_exporter
+  - fail2ban
+  - docker

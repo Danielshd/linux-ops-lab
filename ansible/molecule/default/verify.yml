@@ -1,0 +1,62 @@
+---
+- name: Verify
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Run a backup, as the timer would
+      ansible.builtin.systemd_service:
+        name: backup.service
+        state: started
+      changed_when: false
+
+    - name: Run the healthcheck script
+      ansible.builtin.command: /usr/local/sbin/healthcheck.sh -c /etc/healthcheck.conf
+      register: healthcheck
+      changed_when: false
+
+    - name: Show the healthcheck result
+      ansible.builtin.debug:
+        var: healthcheck.stdout_lines
+
+    - name: Wait until Prometheus sees every scrape target as up
+      ansible.builtin.uri:
+        url: http://127.0.0.1:9090/api/v1/targets?state=active
+        return_content: true
+      register: targets
+      until: >-
+        targets.json.data.activeTargets | length == 4 and
+        targets.json.data.activeTargets | selectattr('health', 'equalto', 'up') | list | length == 4
+      retries: 30
+      delay: 2
+
+    - name: Wait for the backup metric to reach Prometheus
+      ansible.builtin.uri:
+        url: http://127.0.0.1:9090/api/v1/query?query=backup_last_run_success
+        return_content: true
+      register: backup_metric
+      until: >-
+        backup_metric.json.data.result | length == 1 and
+        backup_metric.json.data.result[0].value[1] == "1"
+      retries: 30
+      delay: 2
+
+    - name: Query the app's request counter through Prometheus
+      ansible.builtin.uri:
+        url: http://127.0.0.1:9090/api/v1/query?query=ops_status_requests_total
+        return_content: true
+      register: app_metric
+      until: app_metric.json.data.result | length > 0
+      retries: 15
+      delay: 2
+
+    - name: Read the firing alerts
+      ansible.builtin.uri:
+        url: http://127.0.0.1:9090/api/v1/alerts
+        return_content: true
+      register: alerts
+
+    - name: Check nothing is alerting on a healthy server
+      ansible.builtin.assert:
+        that: alerts.json.data.alerts | selectattr('state', 'equalto', 'firing') | list | length == 0
+        fail_msg: "{{ alerts.json.data.alerts | map(attribute='labels.alertname') | list }}"
