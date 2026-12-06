@@ -1,0 +1,14 @@
+---
+monitoring_dir: /opt/monitoring
+monitoring_prometheus_version: v3.16.0
+monitoring_alertmanager_version: v0.35.1
+monitoring_grafana_version: 13.3.2
+monitoring_retention: 15d
+
+# Required. Applied when Grafana first creates its database; change it later in the Grafana UI.
+monitoring_grafana_admin_password: ""
+# Slack incoming webhook; empty = alerts are visible only in the Alertmanager UI
+monitoring_slack_webhook_url: ""
+
+# Containers run as nobody (65534); they need to read the secret files
+monitoring_container_uid: 65534

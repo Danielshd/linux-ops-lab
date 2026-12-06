@@ -1,0 +1,27 @@
+# {{ ansible_managed }}
+route:
+  receiver: {{ 'slack' if monitoring_slack_webhook_url | length > 0 else 'none' }}
+  group_by: [alertname, instance]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+
+receivers:
+  - name: none
+{% if monitoring_slack_webhook_url | length > 0 %}
+  - name: slack
+    slack_configs:
+      # the webhook is a secret: it lives in its own file, readable only by root and the container user
+      - api_url_file: /etc/alertmanager/slack_webhook
+        send_resolved: true
+{% raw %}
+        title: '[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }}'
+        text: '{{ range .Alerts }}{{ .Annotations.summary }}{{ "\n" }}{{ end }}'
+{% endraw %}
+{% endif %}
+
+# A critical alert silences the warnings for the same instance (e.g. TargetDown hides the rest)
+inhibit_rules:
+  - source_matchers: [severity="critical"]
+    target_matchers: [severity="warning"]
+    equal: [instance]

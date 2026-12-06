@@ -1,0 +1,32 @@
+---
+- name: Restart docker
+  ansible.builtin.service:
+    name: docker
+    state: restarted
+
+# Prometheus and Alertmanager reload their config without a restart (no gap in data)
+- name: Reload prometheus
+  ansible.builtin.uri:
+    url: http://127.0.0.1:9090/-/reload
+    method: POST
+  register: monitoring_reload
+  until: monitoring_reload.status == 200
+  retries: 10
+  delay: 3
+
+- name: Reload alertmanager
+  ansible.builtin.uri:
+    url: http://127.0.0.1:9093/-/reload
+    method: POST
+  register: monitoring_reload
+  until: monitoring_reload.status == 200
+  retries: 10
+  delay: 3
+
+# Grafana reads provisioning files only at startup
+- name: Restart grafana
+  community.docker.docker_compose_v2:
+    project_src: "{{ monitoring_dir }}"
+    services:
+      - grafana
+    state: restarted

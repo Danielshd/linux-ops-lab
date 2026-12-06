@@ -1,0 +1,73 @@
+# {{ ansible_managed }}
+#
+# network_mode: host + 127.0.0.1 listeners: nothing is published, so Docker
+# never adds iptables rules that would bypass ufw. Reach the UIs with
+#   ssh -L 3000:127.0.0.1:3000 -L 9090:127.0.0.1:9090 -L 9093:127.0.0.1:9093 ops@<server>
+#
+# Config is mounted as directories, not single files: Ansible replaces files by
+# renaming, and a single-file bind mount would keep pointing at the old file.
+name: monitoring
+
+x-hardening: &hardening
+  restart: unless-stopped
+  network_mode: host
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  logging:
+    driver: local
+    options:
+      max-size: 10m
+
+services:
+  prometheus:
+    <<: *hardening
+    image: prom/prometheus:{{ monitoring_prometheus_version }}
+    user: "{{ monitoring_container_uid }}:{{ monitoring_container_uid }}"
+    read_only: true
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time={{ monitoring_retention }}
+      - --web.listen-address=127.0.0.1:9090
+      - --web.enable-lifecycle
+    volumes:
+      - ./prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+
+  alertmanager:
+    <<: *hardening
+    image: prom/alertmanager:{{ monitoring_alertmanager_version }}
+    user: "{{ monitoring_container_uid }}:{{ monitoring_container_uid }}"
+    read_only: true
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+      - --web.listen-address=127.0.0.1:9093
+      - --cluster.listen-address=
+    volumes:
+      - ./alertmanager:/etc/alertmanager:ro
+      - alertmanager-data:/alertmanager
+
+  grafana:
+    <<: *hardening
+    image: grafana/grafana:{{ monitoring_grafana_version }}
+    env_file: .env
+    environment:
+      GF_SERVER_HTTP_ADDR: 127.0.0.1
+      GF_SERVER_HTTP_PORT: "3000"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_SECURITY_ADMIN_USER: admin
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+
+volumes:
+  prometheus-data:
+  alertmanager-data:
+  grafana-data:

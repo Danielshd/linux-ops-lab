@@ -1,0 +1,76 @@
+---
+- name: Verify
+  hosts: all
+  become: true
+  gather_facts: false
+  vars:
+    grafana_password: molecule-test-password
+  tasks:
+    - name: Wait for Prometheus to be ready
+      ansible.builtin.uri:
+        url: http://127.0.0.1:9090/-/ready
+      register: ready
+      until: ready.status == 200
+      retries: 30
+      delay: 2
+
+    - name: Read the loaded alert rules
+      ansible.builtin.uri:
+        url: http://127.0.0.1:9090/api/v1/rules
+        return_content: true
+      register: rules
+
+    - name: Check all alert rule groups are loaded
+      ansible.builtin.assert:
+        that: rules.json.data.groups | map(attribute='name') | sort == ['app', 'backup', 'healthcheck', 'host']
+
+    - name: Read Prometheus's Alertmanager connection
+      ansible.builtin.uri:
+        url: http://127.0.0.1:9090/api/v1/alertmanagers
+        return_content: true
+      register: am
+      until: am.json.data.activeAlertmanagers | length == 1
+      retries: 15
+      delay: 2
+
+    - name: Wait for Alertmanager
+      ansible.builtin.uri:
+        url: http://127.0.0.1:9093/-/healthy
+      register: am_health
+      until: am_health.status == 200
+      retries: 15
+      delay: 2
+
+    - name: Wait for Grafana
+      ansible.builtin.uri:
+        url: http://127.0.0.1:3000/api/health
+      register: grafana_health
+      until: grafana_health.status == 200
+      retries: 30
+      delay: 2
+
+    - name: Read the provisioned dashboard
+      ansible.builtin.uri:
+        url: http://127.0.0.1:3000/api/dashboards/uid/lab-overview
+        url_username: admin
+        url_password: "{{ grafana_password }}"
+        force_basic_auth: true
+        return_content: true
+      register: dashboard
+
+    - name: Check the dashboard was provisioned
+      ansible.builtin.assert:
+        that: dashboard.json.dashboard.title == "Lab server overview"
+
+    - name: List listening TCP sockets
+      ansible.builtin.command: ss -Htln
+      register: sockets
+      changed_when: false
+
+    - name: Check the UIs listen on localhost only
+      ansible.builtin.assert:
+        that:
+          - sockets.stdout is search('127\.0\.0\.1:9090')
+          - sockets.stdout is search('127\.0\.0\.1:9093')
+          - sockets.stdout is search('127\.0\.0\.1:3000')
+          - sockets.stdout is not search('(0\.0\.0\.0|\*|\[::\]):(9090|9093|3000)\s')

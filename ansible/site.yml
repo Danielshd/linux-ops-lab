@@ -11,3 +11,5 @@
       tags: [monitoring, node_exporter]
     - role: backup
       tags: [backup]
+    - role: monitoring
+      tags: [monitoring]

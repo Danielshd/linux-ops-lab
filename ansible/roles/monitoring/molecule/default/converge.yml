@@ -1,0 +1,8 @@
+---
+- name: Converge
+  hosts: all
+  become: true
+  vars:
+    monitoring_grafana_admin_password: molecule-test-password
+  roles:
+    - role: monitoring

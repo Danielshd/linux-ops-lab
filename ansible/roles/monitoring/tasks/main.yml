@@ -1,0 +1,121 @@
+---
+- name: Check the Grafana admin password is set
+  ansible.builtin.assert:
+    that:
+      - monitoring_grafana_admin_password | length >= 12
+      - "'change-me' not in monitoring_grafana_admin_password"
+    fail_msg: Set monitoring_grafana_admin_password (12+ characters) in your ansible-vault file.
+    quiet: true
+
+- name: Install Docker and the compose plugin from the Ubuntu archive
+  ansible.builtin.apt:
+    name:
+      - docker.io
+      - docker-compose-v2
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Configure the Docker daemon (log rotation, containers survive daemon restarts)
+  ansible.builtin.copy:
+    dest: /etc/docker/daemon.json
+    content: "{{ {'log-driver': 'local', 'log-opts': {'max-size': '10m'}, 'live-restore': true} | to_nice_json }}\n"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart docker
+
+- name: Enable and start Docker
+  ansible.builtin.service:
+    name: docker
+    enabled: true
+    state: started
+
+- name: Apply a Docker config change before starting containers
+  ansible.builtin.meta: flush_handlers
+
+- name: Create the stack directories
+  ansible.builtin.file:
+    path: "{{ monitoring_dir }}/{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - ""
+    - prometheus
+    - prometheus/rules
+    - alertmanager
+    - grafana
+    - grafana/provisioning
+    - grafana/provisioning/datasources
+    - grafana/provisioning/dashboards
+    - grafana/dashboards
+
+- name: Install the Prometheus config and alert rules
+  ansible.builtin.copy:
+    src: prometheus/{{ item }}
+    dest: "{{ monitoring_dir }}/prometheus/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - prometheus.yml
+    - rules/alerts.yml
+  notify: Reload prometheus
+
+- name: Install the Alertmanager config
+  ansible.builtin.template:
+    src: alertmanager.yml.j2
+    dest: "{{ monitoring_dir }}/alertmanager/alertmanager.yml"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload alertmanager
+
+- name: Install the Slack webhook secret
+  ansible.builtin.copy:
+    dest: "{{ monitoring_dir }}/alertmanager/slack_webhook"
+    content: "{{ monitoring_slack_webhook_url }}"
+    owner: root
+    group: "{{ monitoring_container_uid }}"
+    mode: "0640"
+  when: monitoring_slack_webhook_url | length > 0
+  no_log: true
+  notify: Reload alertmanager
+
+- name: Install the Grafana provisioning files and dashboards
+  ansible.builtin.copy:
+    src: grafana/{{ item }}
+    dest: "{{ monitoring_dir }}/grafana/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - provisioning/datasources/prometheus.yml
+    - provisioning/dashboards/lab.yml
+    - dashboards/lab-overview.json
+  notify: Restart grafana
+
+- name: Write the Grafana secrets file
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ monitoring_dir }}/.env"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Write the compose file
+  ansible.builtin.template:
+    src: compose.yml.j2
+    dest: "{{ monitoring_dir }}/compose.yml"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Start the monitoring stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ monitoring_dir }}"
+    state: present
+    pull: missing
