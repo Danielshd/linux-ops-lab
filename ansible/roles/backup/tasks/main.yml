@@ -4,6 +4,13 @@
   changed_when: false
   when: backup_s3_uri | length > 0
 
+- name: Install the healthcheck's dependencies
+  ansible.builtin.apt:
+    name: curl
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
 # One source of truth: the same scripts the bats tests run in CI
 - name: Install the backup and healthcheck scripts
   ansible.builtin.copy:
