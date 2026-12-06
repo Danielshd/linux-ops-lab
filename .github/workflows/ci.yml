@@ -106,6 +106,13 @@ jobs:
           pip install -r requirements-dev.txt
           ansible-galaxy collection install -r ansible/requirements.yml
 
+      # Hosted runners start about 90% full, which the healthcheck rightly reports as a failure.
+      # Remove toolchains this job never uses (.NET, Android, Haskell, CodeQL).
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
       - name: Molecule test
         env:
           SCENARIO: ${{ matrix.scenario }}
