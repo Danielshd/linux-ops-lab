@@ -70,7 +70,7 @@ docs/RUNBOOK.md        what to do when an alert fires
 
 ## Quick start
 
-You need: an AWS account, Terraform 1.10+, Python 3.12+ and an SSH key.
+You need: an AWS account, Terraform 1.10+, Python 3.13+ (for Ansible) and an SSH key.
 
 **1. Remote state (once)**
 
@@ -130,7 +130,7 @@ Then browse to Grafana on `http://localhost:3000` (user `admin`, the password fr
 
 | Check | Tool | Runs in CI |
 | --- | --- | --- |
-| Shell scripts | ShellCheck, bats (20 tests) | yes |
+| Shell scripts | ShellCheck, bats (21 tests) | yes |
 | ops-status | Python unittest | yes |
 | Ansible style | yamllint, ansible-lint (production profile) | yes |
 | Each role | Molecule: converge, idempotence, verify | yes, one job per role |
