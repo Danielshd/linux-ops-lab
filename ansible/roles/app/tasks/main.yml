@@ -1,0 +1,81 @@
+---
+- name: Install nginx and python3
+  ansible.builtin.apt:
+    name:
+      - nginx
+      - python3
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create the app directory
+  ansible.builtin.file:
+    path: "{{ app_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# Owned by root and read-only for the service: a compromised app cannot rewrite itself
+- name: Install the app
+  ansible.builtin.copy:
+    src: ops_status.py
+    dest: "{{ app_dir }}/ops_status.py"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart app
+
+- name: Install the systemd unit
+  ansible.builtin.template:
+    src: ops-status.service.j2
+    dest: /etc/systemd/system/{{ app_name }}.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart app
+
+- name: Enable and start the app
+  ansible.builtin.systemd_service:
+    name: "{{ app_name }}"
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Remove the default nginx site
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: Nginx config changed
+
+- name: Install the nginx site
+  ansible.builtin.template:
+    src: nginx-site.conf.j2
+    dest: /etc/nginx/sites-available/{{ app_name }}.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Nginx config changed
+
+- name: Enable the nginx site
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/{{ app_name }}.conf
+    dest: /etc/nginx/sites-enabled/{{ app_name }}.conf
+    state: link
+  notify: Nginx config changed
+
+- name: Hide the nginx version
+  ansible.builtin.copy:
+    dest: /etc/nginx/conf.d/security.conf
+    content: |
+      server_tokens off;
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Nginx config changed
+
+- name: Enable and start nginx
+  ansible.builtin.service:
+    name: nginx
+    enabled: true
+    state: started

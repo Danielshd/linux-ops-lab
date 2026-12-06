@@ -1,0 +1,7 @@
+---
+app_name: ops-status
+app_dir: /opt/ops-status
+app_port: 8080
+app_memory_max: 128M
+# nginx server_name; "_" matches any host name
+app_server_name: _

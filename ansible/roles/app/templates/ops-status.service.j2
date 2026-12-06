@@ -1,0 +1,46 @@
+# {{ ansible_managed }}
+[Unit]
+Description=ops-status lab service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 {{ app_dir }}/ops_status.py
+Environment=OPS_STATUS_HOST=127.0.0.1
+Environment=OPS_STATUS_PORT={{ app_port }}
+Restart=on-failure
+RestartSec=2
+
+# Sandboxing: a throwaway user and a read-only view of the system.
+# Check the result with: systemd-analyze security {{ app_name }}
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+UMask=0077
+
+# Resource limits: a leak or a flood cannot take the whole server down
+MemoryMax={{ app_memory_max }}
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target

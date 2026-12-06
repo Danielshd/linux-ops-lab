@@ -5,3 +5,5 @@
   roles:
     - role: hardening
       tags: [hardening]
+    - role: app
+      tags: [app]

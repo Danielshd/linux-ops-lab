@@ -1,0 +1,62 @@
+---
+- name: Verify
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Wait for the app port
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: 8080
+        timeout: 15
+
+    - name: Call the app through nginx
+      ansible.builtin.uri:
+        url: http://127.0.0.1/health
+        return_content: true
+      register: health
+
+    - name: Check the health endpoint answers through nginx
+      ansible.builtin.assert:
+        that: health.json.status == "ok"
+
+    - name: Call /metrics through nginx
+      ansible.builtin.uri:
+        url: http://127.0.0.1/metrics
+        status_code: 404
+
+    - name: Call /metrics on the app directly
+      ansible.builtin.uri:
+        url: http://127.0.0.1:8080/metrics
+        return_content: true
+      register: metrics
+
+    - name: Check metrics are served locally
+      ansible.builtin.assert:
+        that: "'ops_status_requests_total' in metrics.content"
+
+    - name: Read the app's service user
+      ansible.builtin.command: systemctl show -p User -p DynamicUser ops-status
+      register: unit
+      changed_when: false
+
+    - name: Check the app runs as a dynamic, unprivileged user
+      ansible.builtin.assert:
+        that: "'DynamicUser=yes' in unit.stdout"
+
+    - name: Check the app is not listening on a public address
+      ansible.builtin.command: ss -Htln 'sport = :8080'
+      register: listen
+      changed_when: false
+      failed_when: listen.stdout is not search('127\.0\.0\.1:8080')
+
+    - name: Read the nginx response headers
+      ansible.builtin.uri:
+        url: http://127.0.0.1/
+      register: root
+
+    - name: Check nginx hides its version and sends security headers
+      ansible.builtin.assert:
+        that:
+          - root.server == "nginx"
+          - root.x_content_type_options == "nosniff"
